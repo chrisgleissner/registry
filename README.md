@@ -128,7 +128,8 @@ A text is one line, UTF-8, Markdown links allowed, without `|`, `<`, `>` and con
 them in a sentence. A `.cor` that lists its ROMs needs no `roms`. The check of a pull request warns when a changed table of an entry names a file without ROM
 rows and the notes have no `roms`.
 
-The maintainer changes the file by a pull request and the team merges it: such a pull request never merges by itself.
+The maintainer changes the file by a pull request. It merges by itself once the check is green when the entry of the core names him as `maintainer`;
+notes need no signature and no table in `maintainers.toml`. Anybody else's change to a notes file, and a removed one, waits for the team.
 
 ## Publish a core
 
