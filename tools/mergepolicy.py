@@ -6,6 +6,7 @@ import re
 import tomllib
 
 import entry as entrymod
+import notes as notesmod
 import sigverify
 from common import HOST_PREFIX, MAX_ENTRIES_PER_PR, MAX_ENTRY, OWNER_PAT
 
@@ -101,11 +102,32 @@ def _core_ids_change(person, base_text, head_text, base_entries):
     return why
 
 
+def _notes_change(cid, status, person, base_text, core_ids, with_entry):
+    """Reasons against a pull request's notes/<cid>.toml (T394 D15). Notes have no signature: the author's GitHub login is the proof, and they
+    change no file a board loads, so a maintainer without a key counts too. They merge by themselves when the core is the author's person's: by its entry on the default branch and by
+    core-ids.toml; for a new core the signed entry of the same pull request (with_entry) is judged like any other entry."""
+    why = []
+    if status not in ("added", "modified"):
+        why.append("notes/%s.toml is %s (only added or modified notes merge by themselves)" % (cid, status))
+    if cid.startswith(HOST_PREFIX):
+        why.append("notes/%s.toml: an entry of the kind host is Alex's" % cid)
+    if base_text is not None:
+        b, _ = entrymod.parse(base_text, cid)
+        if b is None or str(b.get("maintainer", "")).lower() != person.lower():
+            why.append("notes/%s.toml: the entry's maintainer is %s, not %s" % (cid, (b or {}).get("maintainer"), person))
+    elif not with_entry:
+        why.append("notes/%s.toml: no entry of %s on the default branch or in the pull request" % (cid, person))
+    owner = core_ids.get(cid)
+    if owner is not None and owner.lower() != person.lower():
+        why.append("notes/%s.toml: %s gives this core to %s, not %s" % (cid, CORE_IDS, owner, person))
+    return why
+
+
 def decide(author, files, maintainers, base_entries, head_entries, checks_green, verify=sigverify.verify, core_ids=None, core_ids_texts=(None, None)):
     """(merge: bool, reasons: [str]).
     files: [(path, status)] of the pull request (status added|modified|removed|renamed...);
-    maintainers: parse_maintainers(base text)[0]; base_entries: {id: text or None} on the default branch, for every entry of the pull request
-    and every id its core-ids.toml adds; head_entries: {id: (entry bytes, sig bytes or None)} as the pull request has them;
+    maintainers: parse_maintainers(base text)[0]; base_entries: {id: text or None} on the default branch, for every entry and
+    notes file of the pull request and every id its core-ids.toml adds; head_entries: {id: (entry bytes, sig bytes or None)} as the pull request has them;
     core_ids: parse_core_ids(base text)[0], None when it was not read (then nothing merges); core_ids_texts: (base text, the pull request's
     text) of core-ids.toml when the pull request changes it, None for a side that could not be read."""
     why = []
@@ -116,16 +138,20 @@ def decide(author, files, maintainers, base_entries, head_entries, checks_green,
         why.append("the checks are not green")
     if not files:
         why.append("the pull request changes no file")
-    ids, ids_changed = [], False
+    ids, ids_changed, notes = [], False, []
     for path, status in files:
         if path == CORE_IDS:
             ids_changed = True
             if status != "modified":
                 why.append("%s is %s (only added lines in it merge by themselves)" % (path, status))
             continue
+        m = notesmod.PATH_RE.fullmatch(path)
+        if m:
+            notes.append((m.group(1), status))
+            continue
         m = ENTRY_RE.fullmatch(path) or SIG_RE.fullmatch(path)
         if not m:
-            why.append("%s changes (only a reviewed pull request merges anything but cores/<id>.toml and its .sig; maintainers.toml and free-sources.toml need Alex)" % path)
+            why.append("%s changes (only a reviewed pull request merges anything but cores/<id>.toml, its .sig and notes/<id>.toml; maintainers.toml and free-sources.toml need Alex)" % path)
             continue
         if status not in ("added", "modified"):
             why.append("%s is %s (only added or modified entries merge by themselves)" % (path, status))
@@ -135,10 +161,12 @@ def decide(author, files, maintainers, base_entries, head_entries, checks_green,
         why.append("%d entries in one pull request (at most %d merge by themselves)" % (len(ids), MAX_ENTRIES_PER_PR))
     me = maintainers.get((author or "").lower())
     person = me["person"] if me is not None else (author or "")
-    if me is None:
+    if me is None and not (notes and len(notes) == len(files)):       # notes alone need no key: the entry names whose core it is
         why.append("author %s is not in maintainers.toml" % author)
     if ids_changed:
         why += _core_ids_change(person, core_ids_texts[0], core_ids_texts[1], base_entries)
+    for cid, status in notes:
+        why += _notes_change(cid, status, person, base_entries.get(cid), core_ids, cid in ids)
     for cid in ids:
         paths = {p for p, _ in files}
         if "cores/%s.toml" % cid not in paths or "cores/%s.toml.sig" % cid not in paths:

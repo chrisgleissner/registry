@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mergepolicy  # noqa: E402
+import notes  # noqa: E402
 from common import MAX_LIST, safe  # noqa: E402
 
 
@@ -37,8 +38,8 @@ def _list(root, rel):
 
 
 def gather(head, base, files, more_ids=()):
-    """The entries of the pull request on both sides; `more_ids` (the ids its core-ids.toml adds) are read on the default branch too."""
-    ids = sorted({m.group(1) for p, _ in files for m in (mergepolicy.ENTRY_RE.fullmatch(p) or mergepolicy.SIG_RE.fullmatch(p),) if m} | set(more_ids))
+    """The entries of the pull request on both sides, those its notes files belong to included; `more_ids` (the ids its core-ids.toml adds) are read on the default branch too."""
+    ids = sorted({m.group(1) for p, _ in files for m in (mergepolicy.ENTRY_RE.fullmatch(p) or mergepolicy.SIG_RE.fullmatch(p) or notes.PATH_RE.fullmatch(p),) if m} | set(more_ids))
     base_entries, head_entries = {}, {}
     for cid in ids:
         b = _opt(base, "cores/%s.toml" % cid)
