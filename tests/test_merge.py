@@ -101,24 +101,24 @@ class MergeTest(unittest.TestCase):
         base_text = entry_text(cid=cid) if base == "same" else base
         return mergepolicy.decide(author, files or [("notes/%s.toml" % cid, status)], self.maint, {cid: base_text}, heads or {}, green, core_ids=self.ids)
 
-    def test_t394_d13_notes_of_his_core_merge_without_a_signature(self):
+    def test_t394_d15_notes_of_his_core_merge_without_a_signature(self):
         self.assertEqual(self.notes(), (True, []))
         self.assertEqual(self.notes(status="added"), (True, []))
 
-    def test_t394_d13_notes_beside_the_signed_entry_of_a_new_core_merge(self):
+    def test_t394_d15_notes_beside_the_signed_entry_of_a_new_core_merge(self):
         e = entry_text().encode()
         files = [("cores/demo.toml", "added"), ("cores/demo.toml.sig", "added"), ("notes/demo.toml", "added")]
         self.assertEqual(self.notes(base=None, files=files, heads={"demo": (e, sign(self.k1, e))}), (True, []))
         self.assertFalse(self.notes(base=None, files=files, heads={"demo": (e, sign(self.k2, e))})[0])
 
-    def test_t394_d13_a_maintainer_without_a_key_changes_his_notes_but_nothing_else(self):
+    def test_t394_d15_a_maintainer_without_a_key_changes_his_notes_but_nothing_else(self):
         bob = entry_text(maintainer="bob")
         self.assertEqual(self.notes(author="bob", base=bob), (True, []))
         ok, why = self.notes(author="bob", base=bob, files=[("notes/demo.toml", "modified"), ("core-ids.toml", "modified")])
         self.assertFalse(ok)
         self.assertIn("author bob is not in maintainers.toml", "\n".join(why))
 
-    def test_t394_d13_other_notes_wait(self):
+    def test_t394_d15_other_notes_wait(self):
         for kw, text in (({"author": "mallory"}, "maintainer is alice"), ({"base": entry_text(maintainer="bob")}, "maintainer is bob"),
                          ({"base": None}, "no entry of"), ({"cid": "taken"}, "gives this core to bob"), ({"status": "removed"}, "is removed"),
                          ({"green": False}, "not green"), ({"files": [("notes/demo.toml", "modified"), ("tools/notes.py", "modified")]}, "tools/notes.py changes"),

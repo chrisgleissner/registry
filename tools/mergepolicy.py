@@ -103,7 +103,7 @@ def _core_ids_change(person, base_text, head_text, base_entries):
 
 
 def _notes_change(cid, status, person, base_text, core_ids, with_entry):
-    """Reasons against a pull request's notes/<cid>.toml (T394 D13). Notes have no signature: the author's GitHub login is the proof, and they
+    """Reasons against a pull request's notes/<cid>.toml (T394 D15). Notes have no signature: the author's GitHub login is the proof, and they
     change no file a board loads, so a maintainer without a key counts too. They merge by themselves when the core is the author's person's: by its entry on the default branch and by
     core-ids.toml; for a new core the signed entry of the same pull request (with_entry) is judged like any other entry."""
     why = []
